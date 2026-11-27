@@ -1,0 +1,8 @@
+\babel@toc {french}{}\relax 
+\contentsline {section}{\numberline {I}Question 1 -- Estimateur résiduel explicite}{2}{section.1}%
+\contentsline {subsection}{\numberline {(a)}Problème faible et approximation}{2}{subsection.2}%
+\contentsline {subsection}{\numberline {(b)}Définition de l'estimateur}{2}{subsection.8}%
+\contentsline {section}{\numberline {II}Question 2 -- Adaptation et résultats numériques}{3}{section.18}%
+\contentsline {subsection}{\numberline {(a)}Algorithme d'adaptation}{3}{subsection.19}%
+\contentsline {subsection}{\numberline {(b)}Protocole numérique}{3}{subsection.25}%
+\contentsline {subsection}{\numberline {(c)}Convergence et discussion}{4}{subsection.27}%

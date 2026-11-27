@@ -1,0 +1,359 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{amsmath, amssymb, bm}
+\usepackage{booktabs}
+\usepackage{mathrsfs}
+\usepackage{siunitx}
+\usepackage{physics, listings}
+% Supprime l'avertissement siunitx/physics sur \qty (message LaTeX3)
+\ExplSyntaxOn
+\msg_redirect_name:nnn { siunitx } { physics-pkg } { none }
+\ExplSyntaxOff
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage[left=1.6cm, right=1.6cm, top=2.5cm, bottom=2.5cm]{geometry}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+\usepackage{tocloft}
+\usepackage{bookmark}
+
+\newcommand{\arr}[2]{\left\{\begin{array}{#1}
+     #2
+\end{array}\right.}
+
+% Liens %
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=blue,
+    filecolor=blue,
+    hidelinks
+}
+
+% Police %
+\let\temp\rmdefault
+\usepackage{txfonts}
+\let\rmdefault\temp
+
+% Fonctions d'affichage %
+\renewcommand{\arraystretch}{2}
+\everymath{\displaystyle}
+\usepackage{float}
+
+% Header & Footer %
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\setlength{\headheight}{18pt}
+\renewcommand{\headruleskip}{1.5mm}
+\renewcommand{\headrulewidth}{0.1pt}
+\renewcommand{\footrulewidth}{0.1pt}
+\fancyfoot[C]{\thepage}
+
+% Entêtes et bas de page
+\fancyhead[L]{LBTE : solutions explicites}
+\fancyhead[R]{Polytechnique Montréal}
+\fancyfoot[L]{Borrega Jérémy}
+\fancyfoot[R]{2026}
+
+% Modification des sections %
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{(\alph{subsection})}
+\renewcommand{\thesubsubsection}{\arabic{subsubsection}}
+\setlist[itemize]{label=$\rightarrow$}
+
+% Title and table of contents
+\usepackage{titling}
+\setlength{\droptitle}{-9em}
+\title{\line(1,0){500}\\\bigskip\Huge\textbf{Projet :\\Estimateur d’erreur a posteriori et adaptation de maillage}\\\line(1,0){500}}
+\author{Borrega Jérémy}
+
+\sisetup{locale = FR}
+\AtBeginDocument{\RenewCommandCopy\qty\SI}
+
+% Affiche les numéros d'équation comme <II(a)1>, <II(a)2>, etc.
+\makeatletter
+\renewcommand{\tagform@}[1]{\maketag@@@{$\langle\,#1\,\rangle$}}
+\makeatother
+\numberwithin{equation}{subsection}
+\renewcommand{\theequation}{\thesection\thesubsection\arabic{equation}}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+
+\newpage
+
+\section{Question 1 -- Estimateur résiduel explicite}
+\label{sec:estimateur}
+
+\subsection{Problème faible et approximation}
+
+Nous considérons le problème de convection--diffusion
+\begin{equation}
+  -\varepsilon u''+u'=1\quad\text{dans }(0,1),
+  \qquad u(0)=u(1)=0,\qquad \varepsilon>0.
+  \label{eq:probleme}
+\end{equation}
+Le paramètre \(\varepsilon\) mesure l'intensité de la diffusion. Lorsque
+\(\varepsilon\) est petit, la solution varie rapidement dans une couche
+limite située près de \(x=1\).
+
+En multipliant l'équation par une fonction test
+\(v\in H_0^1(0,1)\) et en intégrant par parties le terme diffusif, on obtient
+la formulation faible : trouver \(u\in H_0^1(0,1)\) telle que
+\begin{equation}
+  a(u,v)=\ell(v)\qquad\forall v\in H_0^1(0,1),
+  \label{eq:faible}
+\end{equation}
+avec
+\begin{equation}
+  a(w,v)=\int_0^1\varepsilon w'v'\,dx+\int_0^1w'v\,dx,
+  \qquad
+  \ell(v)=\int_0^1v\,dx.
+\end{equation}
+
+Nous choisissons des éléments finis linéaires continus. Pour le maillage
+\[
+  \mathcal{T}_h=\{K_i\}_{i=1}^{N},\qquad
+  K_i=(x_{i-1},x_i),\qquad
+  0=x_0<x_1<\cdots<x_N=1,
+\]
+la solution discrète \(u_h\) est affine sur chaque élément, continue sur
+\([0,1]\), et s'annule aux deux extrémités. Elle satisfait
+\begin{equation}
+  a(u_h,v_h)=\ell(v_h)\qquad\forall v_h\in V_h,
+  \label{eq:galerkin}
+\end{equation}
+où \(V_h\subset H_0^1(0,1)\) est l'espace des fonctions linéaires par
+morceaux.
+
+Sur un élément \(K\) de longueur \(h_K\), la matrice et le vecteur locaux
+assemblés dans le système linéaire sont
+\begin{equation}
+  A_K=
+  \frac{\varepsilon}{h_K}
+  \begin{pmatrix}1&-1\\-1&1\end{pmatrix}
+  +\frac12
+  \begin{pmatrix}-1&1\\-1&1\end{pmatrix},
+  \qquad
+  F_K=\frac{h_K}{2}\begin{pmatrix}1\\1\end{pmatrix}.
+  \label{eq:matrices-locales}
+\end{equation}
+L'assemblage de \eqref{eq:matrices-locales}, suivi de l'imposition des
+conditions aux limites, donne le système résolu à chaque itération. Avec
+\(N\) éléments, le nombre de degrés de liberté libres est \(N-1\).
+
+\subsection{Définition de l'estimateur}
+
+Nous mesurons l'erreur dans la norme d'énergie proposée dans l'énoncé :
+\begin{equation}
+  \|v\|_{\varepsilon}
+  =\left(\int_0^1\varepsilon |v'|^2\,dx\right)^{1/2},
+  \qquad
+  E_h=\|u-u_h\|_{\varepsilon}.
+  \label{eq:norme}
+\end{equation}
+Cette norme permet également d'évaluer l'erreur réelle puisque la solution
+exacte est connue :
+\begin{equation}
+  u(x)=x-\frac{\exp(x/\varepsilon)-1}{\exp(1/\varepsilon)-1}.
+  \label{eq:solution-exacte}
+\end{equation}
+Pour les petits \(\varepsilon\), la forme équivalente
+\begin{equation}
+  u(x)=x-\exp\!\left(\frac{x-1}{\varepsilon}\right)
+  \frac{1-\exp(-x/\varepsilon)}{1-\exp(-1/\varepsilon)}
+  \label{eq:solution-stable}
+\end{equation}
+évite de calculer \(\exp(1/\varepsilon)\), qui peut déborder en précision
+machine.
+
+L'estimateur lui-même ne requiert pas la solution exacte. Sur chaque élément
+\(K\), le résidu fort est
+\begin{equation}
+  R_K=1+\varepsilon u_h''-u_h'.
+  \label{eq:residu}
+\end{equation}
+Comme \(u_h\) est affine sur \(K\), \(u_h''=0\) à l'intérieur de cet élément;
+ainsi,
+\begin{equation}
+  R_K=1-u_h'\qquad\text{sur }K.
+\end{equation}
+Aux nœuds intérieurs, le flux diffusif \(\varepsilon u_h'\) peut être
+discontinu. Pour \(x_i\), \(1\leq i\leq N-1\), nous définissons son saut par
+\begin{equation}
+  J_i=\varepsilon\bigl(u_h'(x_i^+)-u_h'(x_i^-)\bigr).
+  \label{eq:saut}
+\end{equation}
+
+En intégrant par parties élément par élément, le défaut de la formulation
+faible s'écrit
+\begin{equation}
+  \ell(v_h)-a(u_h,v_h)
+  =\sum_{K\in\mathcal{T}_h}\int_K R_Kv_h\,dx
+   +\sum_{i=1}^{N-1}J_i v_h(x_i).
+  \label{eq:identite-residuelle}
+\end{equation}
+Cette identité fait apparaître les deux sources de l'erreur estimée : le
+résidu dans les éléments et les sauts du flux aux interfaces.
+
+Nous utilisons les indicateurs locaux
+\begin{equation}
+  \eta_K^2
+  =\frac{h_K^2}{\varepsilon}\|R_K\|_{L^2(K)}^2
+   +\frac12
+    \sum_{\substack{x_i\in\partial K\\0<x_i<1}}
+      \frac{h_i}{\varepsilon}|J_i|^2,
+  \qquad
+  h_i=\min(h_{K^-},h_{K^+}),
+  \label{eq:eta-locale}
+\end{equation}
+où \(K^-\) et \(K^+\) sont les deux éléments adjacents à \(x_i\). Le facteur
+\(1/2\) répartit la contribution d'un saut entre ses deux éléments. L'estimateur
+global est
+\begin{equation}
+  \boxed{\displaystyle
+  \eta=\left(\sum_{K\in\mathcal{T}_h}\eta_K^2\right)^{1/2}.}
+  \label{eq:eta-globale}
+\end{equation}
+Pour des éléments linéaires, les dérivées \(u_h'\) et les résidus \(R_K\)
+sont constants dans chaque élément; les contributions de volume et les sauts
+se calculent donc explicitement à partir des coefficients nodaux de \(u_h\).
+
+\section{Question 2 -- Adaptation et résultats numériques}
+\label{sec:adaptation}
+
+\subsection{Algorithme d'adaptation}
+
+Nous marquons les éléments selon le critère de Dörfler avec
+\(\theta=0.5\). Après avoir classé les éléments par ordre décroissant de
+\(\eta_K^2\), nous retenons le plus petit ensemble \(\mathcal{M}_h\) tel que
+\begin{equation}
+  \sum_{K\in\mathcal{M}_h}\eta_K^2
+  \geq 0.5\sum_{K\in\mathcal{T}_h}\eta_K^2.
+  \label{eq:dorfler}
+\end{equation}
+Chaque élément marqué est coupé en deux. Le solveur est ensuite réassemblé et
+résolu sur le nouveau maillage, puis les indicateurs sont recalculés. La
+procédure complète est donc :
+\begin{enumerate}[label=\arabic*.]
+  \item partir du maillage uniforme à deux éléments
+        \(\{(0,\tfrac12),(\tfrac12,1)\}\);
+  \item résoudre \eqref{eq:galerkin} et calculer \(\eta_K\) sur chaque élément;
+  \item marquer les éléments selon \eqref{eq:dorfler} et les bisecter;
+  \item répéter les étapes précédentes pendant dix itérations d'adaptation.
+\end{enumerate}
+
+\subsection{Protocole numérique}
+
+Les calculs ont été effectués avec des éléments \(P_1\) et le même paramètre
+\(\theta=0.5\) pour les quatre viscosités
+\[
+  \varepsilon\in\{10^{-1},10^{-2},10^{-3},10^{-4}\}.
+\]
+Pour chaque valeur, nous avons conservé le nombre de degrés de liberté, les
+indicateurs locaux et l'erreur réelle \eqref{eq:norme} à chaque étape, depuis
+le maillage initial jusqu'à la dixième adaptation.
+
+L'erreur réelle a été calculée sans quadrature grossière de la couche limite.
+En effet, sur un élément \(K=(a,b)\), \(u_h'\) est constant; en posant
+\[
+  s_K=u_h'|_K,\qquad
+  A_\varepsilon=\frac{1}{\varepsilon(1-\exp(-1/\varepsilon))},
+\]
+la dérivée exacte s'écrit
+\[
+  u'(x)=1-A_\varepsilon\exp\!\left(\frac{x-1}{\varepsilon}\right).
+\]
+La contribution exacte de l'élément à l'erreur d'énergie est alors
+\begin{align}
+  E_K^2
+  &=\int_K\varepsilon|u'-u_h'|^2\,dx \notag\\
+  &=\varepsilon(1-s_K)^2h_K
+    -2\varepsilon(1-s_K)A_\varepsilon I_1
+    +\varepsilon A_\varepsilon^2 I_2, \label{eq:erreur-element}\\
+  I_1&=\varepsilon\exp\!\left(\frac{b-1}{\varepsilon}\right)
+       \left(1-\exp\!\left(-\frac{h_K}{\varepsilon}\right)\right), \notag\\
+  I_2&=\frac{\varepsilon}{2}
+       \exp\!\left(\frac{2(b-1)}{\varepsilon}\right)
+       \left(1-\exp\!\left(-\frac{2h_K}{\varepsilon}\right)\right). \notag
+\end{align}
+Nous obtenons \(E_h=(\sum_K E_K^2)^{1/2}\). Les différences
+\(1-\exp(-z)\) sont évaluées sous une forme numériquement stable pour éviter
+les pertes de précision.
+
+\subsection{Convergence et discussion}
+
+La figure~\ref{fig:convergence} montre l'erreur \(E_h\) en fonction du nombre
+de degrés de liberté, sur des axes logarithmiques. Chaque courbe comprend le
+maillage initial et les dix maillages obtenus par adaptation.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\textwidth]{convergence_personne1.png}
+  \caption{Convergence de l'erreur d'énergie en fonction du nombre de degrés
+  de liberté pour les quatre valeurs de \(\varepsilon\).}
+  \label{fig:convergence}
+\end{figure}
+
+La figure~\ref{fig:maillages} présente les nœuds des maillages obtenus après
+dix adaptations. Le raffinement se concentre principalement vers \(x=1\),
+conformément à la position de la couche limite.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\textwidth]{maillages_adaptes.png}
+  \caption{Nœuds des maillages adaptés après dix itérations pour chaque
+  valeur de \(\varepsilon\).}
+  \label{fig:maillages}
+\end{figure}
+
+Le tableau~\ref{tab:resultats} compare les valeurs initiales et finales.
+Le quotient \(\eta/E_h\) est indiqué uniquement pour comparer l'échelle de
+l'estimateur à celle de l'erreur réelle dans cette expérience.
+\begin{table}[htbp]
+  \centering
+  \caption{Erreur et estimateur avant adaptation et après dix itérations.}
+  \label{tab:resultats}
+  \begin{tabular}{ccccccc}
+    \toprule
+    \(\varepsilon\) & \(N_{\mathrm{ddl}}\) final
+    & \(E_h\) initial & \(E_h\) final
+    & \(\eta\) final & \(\eta/E_h\) final & \(h_{\min}\) final\\
+    \midrule
+    \(10^{-1}\)  & 34 & \(7.2920\cdot10^{-1}\) & \(1.6561\cdot10^{-2}\)
+                 & \(7.9056\cdot10^{-2}\) & 4.77 & \(3.9063\cdot10^{-3}\)\\
+    \(10^{-2}\)  & 18 & \(2.4980\)            & \(4.5562\cdot10^{-2}\)
+                 & \(2.1234\cdot10^{-1}\) & 4.66 & \(1.9531\cdot10^{-3}\)\\
+    \(10^{-3}\)  & 27 & \(7.9056\)            & \(1.9800\cdot10^{-1}\)
+                 & \(8.4981\cdot10^{-1}\) & 4.29 & \(9.7656\cdot10^{-4}\)\\
+    \(10^{-4}\)  & 76 & \(2.5000\cdot10^{1}\) & \(8.9834\cdot10^{-1}\)
+                 & \(1.4847\cdot10^{1}\) & 16.53 & \(1.9531\cdot10^{-3}\)\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Après dix adaptations, l'erreur est plus faible que sur le maillage initial
+pour chacune des viscosités étudiées. La diminution est particulièrement
+régulière pour \(\varepsilon=10^{-1}\). Pour les plus petites valeurs, les
+courbes ne sont cependant pas monotones à chaque itération : certaines
+bisectons déplacent la répartition des degrés de liberté et la méthode de
+Galerkin \(P_1\) peut présenter des oscillations lorsque le maillage ne
+résout pas encore la couche limite. Le phénomène est marqué pour
+\(\varepsilon=10^{-4}\), où l'erreur finale reste de l'ordre de \(10^{-0}\)
+malgré 76 degrés de liberté; la taille minimale finale,
+\(h_{\min}\simeq1.95\cdot10^{-3}\), demeure nettement supérieure à
+\(\varepsilon\).
+
+L'estimateur diminue également au cours de l'étude, mais sa valeur ne coïncide
+pas avec l'erreur réelle. Pour \(\varepsilon=10^{-1},10^{-2},10^{-3}\), le
+quotient final \(\eta/E_h\) est compris entre 4 et 5 dans ces calculs. Pour
+\(\varepsilon=10^{-4}\), il atteint environ 16.5. Cela montre que l'estimateur
+utilisé fournit une indication utile pour le marquage, mais que son
+comportement dépend de \(\varepsilon\) et que l'adaptation réalisée ne suffit
+pas encore à résoudre la couche limite dans le cas le plus raide. Les
+oscillations observées et la forte dépendance en \(\varepsilon\) doivent être
+prises en compte dans l'interprétation des courbes.
+
+\end{document}
